@@ -5,17 +5,17 @@
 
 import React from 'react';
 import { 
-  ArrowRightLeft, 
-  Clock, 
-  MapPin, 
   ShieldAlert, 
+  AlertTriangle, 
+  CheckCircle2, 
+  XCircle, 
   RefreshCw, 
   Sparkles,
-  Train,
-  Bus
+  ArrowRight
 } from 'lucide-react';
-import { CORRIDOR_STATIONS, QUICK_PRESETS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAnalyzer';
+import { SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK } from '../services/commuteAnalyzer';
 import { AnalysisResult, CommuteModeFilter, ScheduleRow } from '../types/commute';
+import { TripPlannerPanel } from './TripPlannerPanel';
 
 interface OverviewWorkbenchProps {
   origin: string;
@@ -34,6 +34,8 @@ interface OverviewWorkbenchProps {
   isLoading: boolean;
   onAnalyze: () => void;
   onJumpView: (viewId: number) => void;
+  selectedTrip: ScheduleRow | null;
+  onSelectTrip: (trip: ScheduleRow) => void;
 }
 
 export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
@@ -53,128 +55,65 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
   isLoading,
   onAnalyze,
   onJumpView,
+  selectedTrip,
+  onSelectTrip,
 }) => {
-  const handleApplyPreset = (preset: typeof QUICK_PRESETS[0]) => {
-    setOrigin(preset.origin);
-    setDestination(preset.destination);
-    setTravelTime(preset.time);
-    setRawAdvisoriesText(preset.packet);
-    onAnalyze();
-  };
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-12">
       
-      {/* COLUMN 1: INTELLIGENT ADVISORY HUB (col-span-4) */}
+      {/* COLUMN 1 & 2: Trip Planner & Time Selector Experience (col-span-8) */}
+      <section className="lg:col-span-8 space-y-6">
+        <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">TRIP PLANNER & TIME SELECTOR</div>
+        <TripPlannerPanel
+          origin={origin}
+          setOrigin={setOrigin}
+          destination={destination}
+          setDestination={setDestination}
+          travelTime={travelTime}
+          setTravelTime={setTravelTime}
+          bufferMinutes={bufferMinutes}
+          setBufferMinutes={setBufferMinutes}
+          modeFilter={modeFilter}
+          setModeFilter={setModeFilter}
+          schedules={analysisResult?.schedules || []}
+          selectedTrip={selectedTrip}
+          onSelectTrip={onSelectTrip}
+          onLockPlan={() => onAnalyze()}
+        />
+      </section>
+
+      {/* COLUMN 3: Raw Advisories & Quick Verdict (col-span-4) */}
       <section className="lg:col-span-4 space-y-6">
         <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">INTELLIGENT ADVISORY HUB</div>
 
-        {/* Route & Mode Picker Card */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-500 to-indigo-600" />
-          
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">ROUTE & MODE PICKER</h2>
-          <h3 className="text-sm font-black text-slate-900 mb-4">A. Route & Mode Picker</h3>
+        <div className="bg-white backdrop-blur-md rounded-3xl p-5 border border-[#E2E8F0] shadow-xl relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-purple-600" />
 
-          <div className="space-y-3.5">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Origin</label>
-                <select
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
-                >
-                  {Object.entries(CORRIDOR_STATIONS).map(([corridor, stations]) => (
-                    <optgroup key={corridor} label={corridor}>
-                      {stations.map((st) => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-600">Destination</label>
-                  <button onClick={() => { const temp = origin; setOrigin(destination); setDestination(temp); }} className="text-sky-600" title="Swap">
-                    <ArrowRightLeft className="w-3 h-3" />
-                  </button>
-                </div>
-                <select
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
-                >
-                  {Object.entries(CORRIDOR_STATIONS).map(([corridor, stations]) => (
-                    <optgroup key={corridor} label={corridor}>
-                      {stations.map((st) => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
+          <div className="flex items-center space-x-2.5 mb-3">
+            <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+              <ShieldAlert className="w-4 h-4" />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Mode</label>
-              <select
-                value={modeFilter}
-                onChange={(e) => setModeFilter(e.target.value as CommuteModeFilter)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
-              >
-                <option value="All">All Transit</option>
-                <option value="Train">Suburban Local Only</option>
-                <option value="BEST">BEST Bus Only</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Departure</label>
-                <input
-                  type="text"
-                  value={travelTime}
-                  onChange={(e) => setTravelTime(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Buffer</label>
-                <select
-                  value={bufferMinutes}
-                  onChange={(e) => setBufferMinutes(Number(e.target.value))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800"
-                >
-                  <option value={15}>+/- 15m</option>
-                  <option value={30}>+/- 30m</option>
-                  <option value={60}>+/- 60m</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Preset chips */}
-            <div className="flex flex-wrap gap-1 pt-1">
-              {QUICK_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  onClick={() => handleApplyPreset(preset)}
-                  className="text-[10px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 font-bold border"
-                >
-                  {preset.label.split(':')[0]}
-                </button>
-              ))}
+              <h2 className="text-sm font-bold text-slate-900">Raw Advisory Input</h2>
+              <p className="text-xs text-slate-500">Paste notices or load sample packs</p>
             </div>
           </div>
-        </div>
 
-        {/* Raw Advisory Input Card */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-purple-600" />
-          
-          <h3 className="text-sm font-black text-slate-900 mb-3">B. Raw Advisory Input</h3>
+          <div className="flex flex-wrap items-center gap-1.5 mb-3">
+            <button
+              onClick={() => { setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK); onAnalyze(); }}
+              className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border transition-colors flex items-center space-x-1"
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>Sunday Mega-Block Pack</span>
+            </button>
+            <button
+              onClick={() => { setRawAdvisoriesText(WEEKDAY_PEAK_PACK); onAnalyze(); }}
+              className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border transition-colors"
+            >
+              Weekday Peak Delays
+            </button>
+          </div>
 
           <textarea
             rows={5}
@@ -183,121 +122,66 @@ export const OverviewWorkbench: React.FC<OverviewWorkbenchProps> = ({
             className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 focus:outline-none mb-3 leading-relaxed shadow-inner"
           />
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={onAnalyze}
-              disabled={isLoading}
-              className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs border text-center transition-all"
-            >
-              {isLoading ? 'Analyzing...' : 'Analyze Disruption'}
-            </button>
-            <button
-              onClick={() => { setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK); onAnalyze(); }}
-              className="py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold text-xs border border-sky-200 text-center transition-all"
-            >
-              Load Historical Delay
-            </button>
-          </div>
-        </div>
-
-      </section>
-
-      {/* COLUMN 2: INTEGRATED TRANSIT LOG (col-span-5) */}
-      <section className="lg:col-span-5 space-y-6">
-        <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">INTEGRATED TRANSIT LOG</div>
-
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-bold bg-slate-50">
-                  <th className="p-3">Route/Service</th>
-                  <th className="p-3">Corridor Stops</th>
-                  <th className="p-3">Frequency</th>
-                  <th className="p-3">Scheduled</th>
-                  <th className="p-3">Adjusted ETA</th>
-                  <th className="p-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {analysisResult?.schedules.map((sch) => (
-                  <tr key={sch.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-3 font-bold text-slate-900">
-                      {sch.lineOrRoute}
-                    </td>
-                    <td className="p-3 text-slate-600">{origin} → {destination}</td>
-                    <td className="p-3 text-slate-500">{sch.platformOrFrequency}</td>
-                    <td className="p-3 font-mono text-slate-700">{sch.scheduledDeparture}</td>
-                    <td className="p-3 font-mono font-bold text-slate-900">{sch.adjustedDeparture}</td>
-                    <td className="p-3">
-                      <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                        sch.status === 'Available' ? 'bg-emerald-100 text-emerald-800' :
-                        sch.status === 'Delayed' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
-                      }`}>
-                        {sch.status === 'Available' ? 'On Time' : sch.status === 'Cancelled' ? 'Mega-Block' : sch.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* COLUMN 3: DISRUPTION DIFF & SIMULATOR (col-span-3) */}
-      <section className="lg:col-span-3 space-y-6">
-        <div className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1">DISRUPTION DIFF & SIMULATOR</div>
-
-        {/* Time-Shift Comparison Matrix */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-sky-200 shadow-xl space-y-3">
-          <h3 className="text-xs font-bold text-slate-900 uppercase">Time-Shift Comparison Matrix</h3>
-          
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {analysisResult?.timeShifts.map((shift, idx) => (
-              <div key={idx} className={`p-3 rounded-2xl border flex flex-col justify-between space-y-1 ${shift.isBestWindow ? 'bg-emerald-50 border-emerald-300 ring-1 ring-emerald-400' : 'bg-slate-50 border-slate-200'}`}>
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900">{shift.departureTime}</span>
-                  {shift.isBestWindow && <span className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-black">BEST WINDOW</span>}
-                </div>
-                <span className={`text-[11px] font-bold ${shift.status === 'Avoids Block' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {shift.status} ({shift.delayMins === 0 ? '+0m' : `-${shift.delayMins}m`})
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Route vs Reroute Diff */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200 shadow-xl space-y-3">
-          <h3 className="text-xs font-bold text-slate-900 uppercase">Route vs. Reroute Diff</h3>
-          <div className="space-y-2 text-xs">
-            <div className="p-3 rounded-2xl bg-slate-50 border space-y-1">
-              <span className="font-bold text-slate-900 block">Current (Central Slow)</span>
-              <p className="text-rose-600 font-bold">+25m Delay • Matunga-Mulund mega-block</p>
-            </div>
-            <div className="p-3 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-1">
-              <span className="font-bold text-sky-900 block">Reroute (Central Fast + BEST)</span>
-              <p className="text-emerald-700 font-bold">Saves 15 mins • Uses express corridor & feeder buses</p>
-            </div>
-          </div>
-        </div>
-
-        {/* One-Tap Status Ping */}
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200 shadow-xl space-y-3">
-          <h3 className="text-xs font-bold text-slate-900 uppercase">One-Tap Status Ping</h3>
-          <textarea
-            rows={3}
-            defaultValue={`Route ${origin} → ${destination} is heavily delayed via Central Slow. Switching to Fast/BEST. +20m added.`}
-            className="w-full bg-slate-50 border rounded-xl p-2.5 text-[11px] font-mono text-slate-700 focus:outline-none"
-          />
           <button
-            onClick={() => navigator.clipboard.writeText(`Route ${origin} → ${destination} is heavily delayed via Central Slow. Switching to Fast/BEST.`)}
-            className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-all text-center"
+            onClick={onAnalyze}
+            disabled={isLoading}
+            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#7C3AED] hover:opacity-95 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
           >
-            Copy Status Ping
+            {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+            <span>{isLoading ? 'Analyzing...' : 'Run Full Diff Analysis'}</span>
           </button>
         </div>
+
+        {/* Quick Verdict Summary Card */}
+        {analysisResult && (
+          <div className={`bg-white backdrop-blur-md rounded-3xl p-5 border shadow-xl relative overflow-hidden ${
+            analysisResult.verdict === 'REROUTE NEEDED' ? 'border-rose-200' :
+            analysisResult.verdict === 'MINOR DELAY' ? 'border-amber-200' : 'border-emerald-200'
+          }`}>
+            <div className={`absolute top-0 left-0 right-0 h-1.5 ${
+              analysisResult.verdict === 'REROUTE NEEDED' ? 'bg-rose-600' :
+              analysisResult.verdict === 'MINOR DELAY' ? 'bg-amber-500' : 'bg-emerald-500'
+            }`} />
+
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center space-x-2">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+                  analysisResult.verdict === 'REROUTE NEEDED' ? 'bg-rose-100 text-rose-600' :
+                  analysisResult.verdict === 'MINOR DELAY' ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'
+                }`}>
+                  {analysisResult.verdict === 'REROUTE NEEDED' ? <XCircle className="w-5 h-5" /> :
+                   analysisResult.verdict === 'MINOR DELAY' ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase">Verdict</span>
+                  <h3 className={`text-sm font-black ${
+                    analysisResult.verdict === 'REROUTE NEEDED' ? 'text-rose-700' :
+                    analysisResult.verdict === 'MINOR DELAY' ? 'text-amber-700' : 'text-emerald-700'
+                  }`}>
+                    {analysisResult.verdict}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="text-right">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">Delay</span>
+                <p className="text-xs font-bold text-slate-900">{analysisResult.estimatedDelay}</p>
+              </div>
+            </div>
+
+            <p className="text-xs font-medium text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl mb-3">
+              {analysisResult.explanation}
+            </p>
+
+            <button
+              onClick={() => onJumpView(3)}
+              className="w-full py-2 px-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1"
+            >
+              <span>View Affected Schedules</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
       </section>
 

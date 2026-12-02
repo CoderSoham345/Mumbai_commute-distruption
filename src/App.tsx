@@ -9,7 +9,7 @@ import {
   testBackendConnection,
   SUNDAY_MEGA_BLOCK_PACK 
 } from './services/commuteAnalyzer';
-import { AnalysisResult, CommuteModeFilter, TimeShiftOption } from './types/commute';
+import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption } from './types/commute';
 import { Navbar } from './components/Navbar';
 import { OverviewWorkbench } from './components/OverviewWorkbench';
 import { TransitMapView } from './components/TransitMapView';
@@ -35,6 +35,7 @@ export default function App() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
+  const [selectedTrip, setSelectedTrip] = useState<ScheduleRow | null>(null);
 
   const handleAnalyze = async () => {
     setIsLoading(true);
@@ -54,6 +55,9 @@ export default function App() {
       if (res.timeShifts.length > 0) {
         const best = res.timeShifts.find(t => t.isBestWindow) || res.timeShifts[0];
         setSelectedTimeShift(best);
+      }
+      if (res.schedules.length > 0 && !selectedTrip) {
+        setSelectedTrip(res.schedules[0]);
       }
     } catch (err) {
       console.error(err);
@@ -80,7 +84,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f172a] text-slate-100 antialiased font-sans pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased font-sans pb-24">
       {/* Top Navigation Ribbon */}
       <Navbar
         activeView={activeView}
@@ -95,17 +99,17 @@ export default function App() {
       {/* API Settings Modal */}
       {showApiSettings && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 text-slate-100 p-6 rounded-3xl max-w-md w-full border border-slate-800 shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-white">Configure Backend API</h3>
-            <p className="text-xs text-slate-400">Connect to your FastAPI or Node backend endpoint for real-time diff analysis.</p>
+          <div className="bg-white text-slate-900 p-6 rounded-3xl max-w-md w-full border border-slate-200 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Configure Backend API</h3>
+            <p className="text-xs text-slate-500">Connect to your FastAPI or Node backend endpoint for real-time diff analysis.</p>
             
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-300">Backend URL:</label>
+              <label className="block text-xs font-semibold text-slate-700">Backend URL:</label>
               <input
                 type="text"
                 value={backendBaseUrl}
                 onChange={(e) => setBackendBaseUrl(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-none"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none"
               />
             </div>
 
@@ -114,21 +118,21 @@ export default function App() {
                 type="checkbox"
                 checked={useBackend}
                 onChange={(e) => setUseBackend(e.target.checked)}
-                className="rounded text-sky-500 w-4 h-4 bg-slate-800 border-slate-700"
+                className="rounded text-blue-600 w-4 h-4"
               />
-              <span className="text-xs text-slate-300">Enable Backend API Integration</span>
+              <span className="text-xs text-slate-700">Enable Backend API Integration</span>
             </div>
 
             <div className="pt-2 flex items-center justify-between">
               <button
                 onClick={handleTestConnection}
-                className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
               >
                 Test Connection ({connectionStatus})
               </button>
               <button
                 onClick={() => setShowApiSettings(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
               >
                 Close
               </button>
@@ -157,6 +161,8 @@ export default function App() {
             isLoading={isLoading}
             onAnalyze={handleAnalyze}
             onJumpView={(v) => setActiveView(v)}
+            selectedTrip={selectedTrip}
+            onSelectTrip={(trip) => setSelectedTrip(trip)}
           />
         )}
 
