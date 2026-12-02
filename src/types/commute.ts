@@ -8,6 +8,29 @@ export type SeverityType = 'Block' | 'Cancellation' | 'Diversion' | 'Delay' | 'M
 export type CorridorType = 'Central' | 'Western' | 'Harbour' | 'Trans-Harbour' | 'BEST' | 'General';
 export type CommuteModeFilter = 'All' | 'Train' | 'BEST';
 
+export interface StationNode {
+  id: string;
+  name: string;
+  corridors: CorridorType[];
+  x: number;
+  y: number;
+  isTransfer?: boolean;
+}
+
+export interface TransitLine {
+  name: CorridorType;
+  color: string;
+  nodes: string[];
+}
+
+export interface BestBusRoute {
+  routeNo: string;
+  name: string;
+  stops: string[];
+  durationMins: number;
+  frequency: string;
+}
+
 export interface StationSegment {
   from: string;
   to: string;
@@ -19,7 +42,7 @@ export interface TimeWindow {
   isSpecified: boolean;
 }
 
-export interface ParsedAdvisory {
+export interface AdvisoryItem {
   id: string;
   rawText: string;
   corridor: CorridorType;
@@ -29,16 +52,16 @@ export interface ParsedAdvisory {
   summary: string;
 }
 
-export interface MatchedAdvisory extends ParsedAdvisory {
+export interface MatchedAdvisory extends AdvisoryItem {
   isRelevant: boolean;
   matchReason: string;
 }
 
-export interface FilteredAdvisory extends ParsedAdvisory {
+export interface FilteredAdvisory extends AdvisoryItem {
   ignoreReason: string;
 }
 
-export interface ScheduleEntry {
+export interface ScheduleRow {
   id: string;
   mode: 'Train' | 'BEST';
   lineOrRoute: string;
@@ -47,18 +70,9 @@ export interface ScheduleEntry {
   adjustedDeparture: string;
   durationMins: number;
   adjustedDurationMins: number;
-  status: 'On Time' | 'Delayed' | 'Diverted' | 'Cancelled' | 'Congested';
+  status: 'On Time' | 'Delayed' | 'Diverted' | 'Cancelled' | 'Congested' | 'Available';
   statusNote: string;
   platformOrFrequency: string;
-}
-
-export interface MapNode {
-  id: string;
-  name: string;
-  corridors: CorridorType[];
-  x: number;
-  y: number;
-  isTransfer?: boolean;
 }
 
 export interface MapSegmentAlert {
@@ -78,7 +92,7 @@ export interface TimeShiftOption {
   isBestWindow: boolean;
 }
 
-export interface RerouteAlternative {
+export interface RerouteComparison {
   name: string;
   type: 'Train' | 'BEST' | 'Mixed';
   travelTimeMins: number;
@@ -99,7 +113,7 @@ export interface AnalyzeRequest {
   backendBaseUrl: string;
 }
 
-export interface AnalyzeResponse {
+export interface AnalysisResult {
   verdict: VerdictLevel;
   estimatedDelay: string;
   matchedCount: number;
@@ -108,10 +122,10 @@ export interface AnalyzeResponse {
   alternativeAction: string;
   matchedAlerts: MatchedAdvisory[];
   filteredAlerts: FilteredAdvisory[];
-  schedules: ScheduleEntry[];
+  schedules: ScheduleRow[];
   mapAlerts: MapSegmentAlert[];
   timeShifts: TimeShiftOption[];
-  reroutes: RerouteAlternative[];
+  reroutes: RerouteComparison[];
   statusPingMessage: {
     casual: string;
     formal: string;

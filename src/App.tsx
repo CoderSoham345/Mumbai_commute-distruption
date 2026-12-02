@@ -5,33 +5,23 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-  Train, 
-  Bus, 
   ArrowRightLeft, 
-  Clock, 
-  MapPin, 
-  AlertTriangle, 
-  CheckCircle2, 
-  XCircle, 
-  RefreshCw, 
-  Copy, 
-  Check, 
-  Sparkles, 
-  ShieldAlert, 
   Settings2,
-  ChevronDown,
-  ChevronUp,
-  Sliders
+  Wifi,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 import { 
   CORRIDOR_STATIONS, 
   QUICK_PRESETS, 
-  SAMPLE_PACKS, 
+  SUNDAY_MEGA_BLOCK_PACK, 
+  WEEKDAY_PEAK_PACK,
   analyzeCommute, 
   testBackendConnection 
 } from './services/commuteAnalyzer';
-import { SCHEMATIC_NODES, CORRIDOR_LINES } from './data/mumbaiTransitData';
-import { AnalyzeResponse, CommuteModeFilter, ScheduleEntry, TimeShiftOption } from './types/commute';
+import { AnalysisResult, CommuteModeFilter, ScheduleRow, TimeShiftOption } from './types/commute';
+import { TransitMapCard } from './components/TransitMapCard';
+import { SimulatorVerdictPanel } from './components/SimulatorVerdictPanel';
 
 export default function App() {
   // Input states
@@ -41,8 +31,7 @@ export default function App() {
   const [travelTime, setTravelTime] = useState('08:45');
   const [bufferMinutes, setBufferMinutes] = useState<number>(30);
   const [mapModeFilter, setMapModeFilter] = useState<'All' | 'Railway' | 'BEST'>('All');
-  const [rawAdvisoriesText, setRawAdvisoriesText] = useState(SAMPLE_PACKS.sundayMegaBlock);
-  const [tone, setTone] = useState<'casual' | 'formal'>('casual');
+  const [rawAdvisoriesText, setRawAdvisoriesText] = useState(SUNDAY_MEGA_BLOCK_PACK);
 
   // Backend API states
   const [useBackend, setUseBackend] = useState(true);
@@ -51,12 +40,8 @@ export default function App() {
   const [connectionStatus, setConnectionStatus] = useState<'idle' | 'checking' | 'connected' | 'offline'>('connected');
 
   // Analysis result & UI states
-  const [analysisResult, setAnalysisResult] = useState<AnalyzeResponse | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [matchedOpen, setMatchedOpen] = useState(true);
-  const [filteredOpen, setFilteredOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [selectedSchedule, setSelectedSchedule] = useState<ScheduleEntry | null>(null);
   const [selectedTimeShift, setSelectedTimeShift] = useState<TimeShiftOption | null>(null);
 
   // Run analysis
@@ -71,14 +56,11 @@ export default function App() {
         bufferMinutes,
         modeFilter: modeArg,
         advisoriesText: rawAdvisoriesText,
-        tone,
+        tone: 'casual',
         useBackend,
         backendBaseUrl,
       });
       setAnalysisResult(res);
-      if (res.schedules.length > 0) {
-        setSelectedSchedule(res.schedules[1] || res.schedules[0]);
-      }
       if (res.timeShifts.length > 0) {
         const best = res.timeShifts.find(t => t.isBestWindow) || res.timeShifts[0];
         setSelectedTimeShift(best);
@@ -110,10 +92,10 @@ export default function App() {
     setOrigin(preset.origin);
     setDestination(preset.destination);
     setTravelTime(preset.time);
-    if (preset.presetType.includes('Sunday')) {
-      setRawAdvisoriesText(SAMPLE_PACKS.sundayMegaBlock);
+    if (preset.presetType.includes('Sunday') || preset.label.includes('08:45') || preset.label.includes('12:30')) {
+      setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK);
     } else {
-      setRawAdvisoriesText(SAMPLE_PACKS.weekdayPeakDisruption);
+      setRawAdvisoriesText(WEEKDAY_PEAK_PACK);
     }
     handleAnalyze();
   };
@@ -124,25 +106,8 @@ export default function App() {
     handleAnalyze();
   };
 
-  const handleCopyPing = () => {
-    if (!analysisResult) return;
-    const timeShiftText = selectedTimeShift ? ` [Recommended departure: ${selectedTimeShift.departureTime} (${selectedTimeShift.label})]` : '';
-    const msg = `Disruption diff for ${origin} → ${destination}: REROUTE NEEDED (+25m delay). Recommended: Switch to Central Fast / BEST Route 398 Ltd.${timeShiftText}`;
-    navigator.clipboard.writeText(msg);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
-
-  const getNodeCoord = (name: string) => {
-    const found = SCHEMATIC_NODES.find(n => n.name.toLowerCase() === name.toLowerCase() || n.id.toLowerCase() === name.toLowerCase());
-    return found ? { x: found.x, y: found.y } : { x: 500, y: 400 };
-  };
-
-  const origCoord = getNodeCoord(origin);
-  const destCoord = getNodeCoord(destination);
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/50 to-indigo-50/60 text-slate-800 antialiased font-sans pb-16">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/50 to-indigo-50/60 text-slate-800 antialiased font-sans pb-24">
       {/* Ambient background glows */}
       <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-sky-200/30 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute top-1/3 right-10 w-[500px] h-[500px] bg-indigo-200/25 rounded-full blur-3xl pointer-events-none" />
@@ -191,11 +156,11 @@ export default function App() {
         )}
       </header>
 
-      {/* Main 3-Column Grid */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Main 3-Column Grid with generous bottom padding */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* LEFT COLUMN: Commute Configurator & Raw Advisories (32% -> col-span-4) */}
-        <section className="lg:col-span-4 space-y-5">
+        <section className="lg:col-span-4 space-y-5 pb-8">
           
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Commute Configurator</div>
 
@@ -295,8 +260,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Card B: Raw Advisories */}
-          <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl shadow-slate-200/40 relative overflow-hidden">
+          {/* Card B: Raw Advisories with full bottom padding */}
+          <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl shadow-slate-200/40 relative overflow-hidden mb-8">
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-500 to-purple-600" />
 
             <h2 className="text-sm font-bold text-slate-900 mb-3">Card B (Raw Advisories)</h2>
@@ -308,17 +273,23 @@ export default function App() {
               className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 focus:outline-none mb-3 leading-relaxed"
             />
 
-            <div className="space-y-2">
+            <div className="space-y-2.5 pb-2">
               <button
-                onClick={() => setRawAdvisoriesText(SAMPLE_PACKS.sundayMegaBlock)}
-                className="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold text-xs border border-sky-200 transition-colors text-center"
+                onClick={() => { setRawAdvisoriesText(SUNDAY_MEGA_BLOCK_PACK); handleAnalyze(); }}
+                className="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold text-xs border border-sky-200 transition-colors text-center"
               >
                 Load Sunday Mega-Block Pack
               </button>
               <button
+                onClick={() => { setRawAdvisoriesText(WEEKDAY_PEAK_PACK); handleAnalyze(); }}
+                className="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold text-xs border border-sky-200 transition-colors text-center"
+              >
+                Load Weekday Peak Pack
+              </button>
+              <button
                 onClick={handleAnalyze}
                 disabled={isLoading}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md transition-all text-center"
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md transition-all text-center"
               >
                 {isLoading ? 'Analyzing...' : 'Analyze & Plot Route'}
               </button>
@@ -328,247 +299,35 @@ export default function App() {
         </section>
 
         {/* CENTER COLUMN: Interactive Map & Schedule (38% -> col-span-5) */}
-        <section className="lg:col-span-5 space-y-5">
-          
+        <section className="lg:col-span-5 space-y-5 pb-8">
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Interactive Map & Schedule</div>
-
-          {/* Card 1: Interactive Mumbai Transit Corridor Map */}
-          <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl shadow-slate-200/40 relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-teal-500 to-sky-600" />
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-bold text-slate-900">Card 1: Interactive Transit Corridor Map</h2>
-              
-              <div className="flex items-center space-x-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-                <button
-                  onClick={() => setMapModeFilter('Railway')}
-                  className={`px-3 py-1 rounded-lg transition-all ${mapModeFilter === 'Railway' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  Railway
-                </button>
-                <button
-                  onClick={() => setMapModeFilter('BEST')}
-                  className={`px-3 py-1 rounded-lg transition-all ${mapModeFilter === 'BEST' ? 'bg-amber-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  BEST Bus
-                </button>
-                <button
-                  onClick={() => setMapModeFilter('All')}
-                  className={`px-3 py-1 rounded-lg transition-all ${mapModeFilter === 'All' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  All Transit
-                </button>
-              </div>
-            </div>
-
-            <div className="relative w-full min-h-[300px] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-inner flex items-center justify-center p-4">
-              <svg viewBox="0 0 1000 850" className="w-full h-full">
-                <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="#334155" />
-                </pattern>
-                <rect width="1000" height="850" fill="url(#grid)" />
-
-                {CORRIDOR_LINES.map((line) => {
-                  const isBest = line.name === 'BEST';
-                  if (mapModeFilter === 'Railway' && isBest) return null;
-                  if (mapModeFilter === 'BEST' && !isBest) return null;
-
-                  const pts = line.nodes.map(nodeName => {
-                    const c = getNodeCoord(nodeName);
-                    return `${c.x},${c.y}`;
-                  }).join(' ');
-
-                  return (
-                    <polyline
-                      key={line.name}
-                      points={pts}
-                      fill="none"
-                      stroke={line.color}
-                      strokeWidth={isBest ? '3' : '6'}
-                      strokeDasharray={isBest ? '6,6' : 'none'}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      opacity={mapModeFilter === 'All' ? 0.85 : 1}
-                    />
-                  );
-                })}
-
-                <line
-                  x1={origCoord.x}
-                  y1={origCoord.y}
-                  x2={destCoord.x}
-                  y2={destCoord.y}
-                  stroke="#38bdf8"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  opacity={0.9}
-                  className="animate-pulse"
-                />
-
-                {SCHEMATIC_NODES.map((node) => {
-                  const isOrig = node.name.toLowerCase() === origin.toLowerCase();
-                  const isDest = node.name.toLowerCase() === destination.toLowerCase();
-
-                  return (
-                    <g key={node.id} className="cursor-pointer">
-                      <circle
-                        cx={node.x}
-                        cy={node.y}
-                        r={isOrig || isDest ? 10 : 5}
-                        fill={isOrig ? '#22c55e' : isDest ? '#a855f7' : '#94a3b8'}
-                        stroke="#1e293b"
-                        strokeWidth="2.5"
-                      />
-                      <text
-                        x={node.x}
-                        y={node.y - 14}
-                        fill="#f8fafc"
-                        fontSize="12"
-                        fontWeight="bold"
-                        textAnchor="middle"
-                        className="select-none drop-shadow-md"
-                      >
-                        {node.name}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-
-            <div className="mt-3 p-3 rounded-2xl bg-slate-50 border flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-700">Legend: Central / Western / Harbour / BEST</span>
-              <span className="text-rose-700 font-bold bg-rose-50 px-2.5 py-1 rounded-xl">Matunga-Mulund Mega-Block</span>
-            </div>
-          </div>
-
-          {/* Card 2: Integrated Train & BEST Bus Schedule */}
-          <div className="bg-white/90 backdrop-blur-md rounded-3xl p-5 border border-slate-200/80 shadow-xl shadow-slate-200/40">
-            <h2 className="text-sm font-bold text-slate-900 mb-3">Card 2: Train & BEST Bus Schedule</h2>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700 bg-slate-100 px-3 py-2 rounded-xl">
-                <span>{travelTime} Departures ({origin} → {destination})</span>
-              </div>
-
-              {analysisResult?.schedules.slice(0, 4).map((sch) => (
-                <div key={sch.id} className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-medium ${sch.status === 'Cancelled' ? 'bg-rose-50/80 border-rose-200' : sch.status === 'Delayed' ? 'bg-amber-50/80 border-amber-200' : 'bg-slate-50 border-slate-200'}`}>
-                  <span className="font-bold text-slate-800">{sch.scheduledDeparture} {sch.lineOrRoute}</span>
-                  <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${sch.status === 'Cancelled' ? 'bg-rose-100 text-rose-800' : sch.status === 'Delayed' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
-                    {sch.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
+          <TransitMapCard
+            origin={origin}
+            destination={destination}
+            travelTime={travelTime}
+            mapModeFilter={mapModeFilter}
+            setMapModeFilter={setMapModeFilter}
+            schedules={analysisResult?.schedules || []}
+            mapAlerts={analysisResult?.mapAlerts || []}
+          />
         </section>
 
-        {/* RIGHT COLUMN: Verdict, Time-Shift Simulator & Ping (30% -> col-span-3) */}
-        <section className="lg:col-span-3 space-y-5">
-          
+        {/* RIGHT COLUMN: Simulator & Verdict (30% -> col-span-3) */}
+        <section className="lg:col-span-3 space-y-5 pb-8">
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Simulator & Verdict</div>
-
-          {/* Feature: Time-Shift Comparison Matrix */}
-          {analysisResult && analysisResult.timeShifts && (
-            <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 border border-sky-200 shadow-xl relative overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-500 to-indigo-600" />
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-slate-900 flex items-center space-x-1.5">
-                  <Sliders className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Time-Shift Comparison Matrix</span>
-                </h3>
-              </div>
-              <p className="text-[11px] text-slate-500 mb-3">Evaluate departure shifts to bypass the mega-block window:</p>
-
-              <div className="space-y-2">
-                {analysisResult.timeShifts.map((shift, idx) => {
-                  const isSelected = selectedTimeShift?.label === shift.label;
-                  return (
-                    <div
-                      key={idx}
-                      onClick={() => setSelectedTimeShift(shift)}
-                      className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between ${
-                        shift.isBestWindow 
-                          ? 'bg-emerald-50/90 border-emerald-300 shadow-xs' 
-                          : isSelected 
-                          ? 'bg-sky-50 border-sky-300' 
-                          : 'bg-slate-50 border-slate-200'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center space-x-1.5">
-                          <span className="font-bold text-slate-900">{shift.departureTime}</span>
-                          <span className="text-[10px] text-slate-500">({shift.label})</span>
-                        </div>
-                        <span className={`inline-block text-[10px] font-bold mt-0.5 ${shift.status === 'Avoids Block' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                          {shift.status} (+{shift.delayMins}m)
-                        </span>
-                      </div>
-
-                      {shift.isBestWindow && (
-                        <span className="px-2 py-0.5 bg-emerald-600 text-white rounded text-[10px] font-black shrink-0">
-                          BEST WINDOW
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {selectedTimeShift && (
-                <button
-                  onClick={handleUseBestTimeShiftInPing}
-                  className="mt-3 w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition-all flex items-center justify-center space-x-1"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Use Best Time-Shift in Ping</span>
-                </button>
-              )}
+          {analysisResult ? (
+            <SimulatorVerdictPanel
+              analysisResult={analysisResult}
+              selectedTimeShift={selectedTimeShift}
+              onSelectTimeShift={(shift) => setSelectedTimeShift(shift)}
+              onUseBestTimeShiftInPing={handleUseBestTimeShiftInPing}
+            />
+          ) : (
+            <div className="bg-white/90 backdrop-blur-md rounded-3xl p-8 text-center border">
+              <RefreshCw className="w-6 h-6 animate-spin text-sky-600 mx-auto mb-2" />
+              <p className="text-xs text-slate-600">Loading analysis...</p>
             </div>
           )}
-
-          {/* Side-by-Side Reroute Diff */}
-          {analysisResult && analysisResult.reroutes && (
-            <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 border border-slate-200 shadow-xl">
-              <h3 className="text-xs font-bold text-slate-900 mb-2">Side-by-Side Route vs. Reroute Diff</h3>
-              <div className="space-y-2">
-                {analysisResult.reroutes.map((reroute, idx) => (
-                  <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-800">{reroute.name}</span>
-                      <span className="font-mono text-[11px] text-sky-700 font-bold">{reroute.travelTimeMins}m (+{reroute.delayMins}m)</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">{reroute.tradeOff}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* One-Tap Status Ping */}
-          <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-5 shadow-xl relative overflow-hidden">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-sky-400">One-Tap Status Ping</span>
-              <div className="flex items-center space-x-1 bg-slate-800 p-1 rounded-lg text-[10px]">
-                <button onClick={() => setTone('casual')} className={`px-2 py-0.5 rounded ${tone === 'casual' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}>Casual</button>
-                <button onClick={() => setTone('formal')} className={`px-2 py-0.5 rounded ${tone === 'formal' ? 'bg-sky-600 text-white' : 'text-slate-400'}`}>Formal</button>
-              </div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-slate-800 text-sky-200 font-mono text-[11px] leading-relaxed mb-3">
-              "{tone === 'casual' ? analysisResult?.statusPingMessage.casual : analysisResult?.statusPingMessage.formal}{selectedTimeShift ? ` [Recommended departure: ${selectedTimeShift.departureTime} (${selectedTimeShift.label})]` : ''}"
-            </div>
-
-            <button
-              onClick={handleCopyPing}
-              className="w-full py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-1.5"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Copied to Clipboard!' : 'Copy Status Ping'}</span>
-            </button>
-          </div>
-
         </section>
 
       </main>
