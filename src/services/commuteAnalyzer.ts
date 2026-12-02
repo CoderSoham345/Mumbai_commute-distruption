@@ -21,44 +21,11 @@ import { CORRIDOR_STATIONS, BEST_BUS_ROUTES, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEA
 
 export { CORRIDOR_STATIONS, SUNDAY_MEGA_BLOCK_PACK, WEEKDAY_PEAK_PACK };
 
-export const STATION_TO_CORRIDORS: Record<string, CorridorType[]> = {
-  'CSMT': ['Central', 'Harbour'],
-  'Byculla': ['Central'],
-  'Dadar': ['Central', 'Western'],
-  'Matunga': ['Central'],
-  'Sion': ['Central', 'BEST'],
-  'Kurla': ['Central', 'Harbour', 'BEST'],
-  'Ghatkopar': ['Central', 'BEST'],
-  'Vikhroli': ['Central', 'BEST'],
-  'Kanjurmarg': ['Central', 'BEST'],
-  'Bhandup': ['Central', 'BEST'],
-  'Mulund': ['Central'],
-  'Thane': ['Central', 'Trans-Harbour'],
-  'Kalyan': ['Central'],
-  'Churchgate': ['Western'],
-  'Mumbai Central': ['Western'],
-  'Bandra': ['Western', 'BEST'],
-  'Andheri': ['Western', 'BEST'],
-  'Borivali': ['Western'],
-  'Virar': ['Western'],
-  'Wadala Road': ['Harbour'],
-  'Chembur': ['Harbour'],
-  'Mankhurd': ['Harbour'],
-  'Vashi': ['Harbour', 'Trans-Harbour'],
-  'Panvel': ['Harbour'],
-  'Airoli': ['Trans-Harbour'],
-  'Bhandup Station (W)': ['BEST'],
-  'Powai IIT Main Gate': ['BEST'],
-  'Kurla Depot': ['BEST'],
-  'Sion Circle': ['BEST'],
-  'Bbandra Station (W) Depot': ['BEST'],
-};
-
 export const QUICK_PRESETS = [
-  { label: 'Bhandup → CSMT (08:45)', origin: 'Bhandup', destination: 'CSMT', time: '08:45', presetType: 'Morning Peak (08:30)' },
-  { label: 'Bhandup → CSMT (12:30 Sunday Block)', origin: 'Bhandup', destination: 'CSMT', time: '12:30', presetType: 'Sunday Block (12:30)' },
-  { label: 'Bhandup Station (W) → Powai IIT (BEST 398 Ltd)', origin: 'Bhandup Station (W)', destination: 'Powai IIT Main Gate', time: '09:00', presetType: 'Morning Peak (08:30)' },
-  { label: 'Thane → Andheri via Dadar (09:15)', origin: 'Thane', destination: 'Andheri', time: '09:15', presetType: 'Morning Peak (08:30)' },
+  { label: 'Sunday Mega-Block Test: Bhandup -> CSMT (12:30 PM)', origin: 'Bhandup', destination: 'CSMT', time: '12:30', presetType: 'Sunday Block (12:30)', packet: SUNDAY_MEGA_BLOCK_PACK },
+  { label: 'Morning Rush Peak: Bhandup -> CSMT (08:45 AM)', origin: 'Bhandup', destination: 'CSMT', time: '08:45', presetType: 'Morning Peak (08:30)', packet: WEEKDAY_PEAK_PACK },
+  { label: 'BEST Feeder Commute: Bhandup Station (W) -> Powai IIT (09:00 AM)', origin: 'Bhandup Station (W)', destination: 'Powai IIT Main Gate', time: '09:00', presetType: 'Morning Peak (08:30)', packet: SUNDAY_MEGA_BLOCK_PACK },
+  { label: 'Cross-Line Transfer: Thane -> Andheri via Dadar (09:15 AM)', origin: 'Thane', destination: 'Andheri', time: '09:15', presetType: 'Morning Peak (08:30)', packet: WEEKDAY_PEAK_PACK },
 ];
 
 function timeToMinutes(timeStr: string): number {
@@ -156,7 +123,6 @@ export function parseRawAdvisories(rawText: string): AdvisoryItem[] {
   return items;
 }
 
-// Single BEST Window Rule generator
 function generateTimeShifts(baseTimeStr: string, hasBlock: boolean): TimeShiftOption[] {
   const baseMins = timeToMinutes(baseTimeStr);
   const slots = [
@@ -174,7 +140,6 @@ function generateTimeShifts(baseTimeStr: string, hasBlock: boolean): TimeShiftOp
     const delay = slot.blockHit ? 25 : 5;
     const arrStr = minutesToTime(depMins + 45 + delay);
 
-    // Strictly ONE Best Window: first non-blocked or lowest delay slot
     let isBest = false;
     if (!slot.blockHit && !bestAssigned) {
       isBest = true;
@@ -273,6 +238,12 @@ function generateSchedules(
         status,
         statusNote,
         platformOrFrequency: `Platform ${(idx % 3) + 1}`,
+        stopByStop: [
+          { station: origin, timeOffsetMins: 0 },
+          { station: 'Dadar', timeOffsetMins: 18 },
+          { station: 'Kurla', timeOffsetMins: 28 },
+          { station: destination, timeOffsetMins: 45 },
+        ],
       });
     });
   }
@@ -292,6 +263,7 @@ function generateSchedules(
         status: 'Available',
         statusNote: 'Normal frequency',
         platformOrFrequency: bus.frequency,
+        stopByStop: bus.stops.map((st, sIdx) => ({ station: st, timeOffsetMins: sIdx * 10 })),
       });
     });
   }
@@ -311,7 +283,6 @@ export function analyzeCommuteLocally(request: AnalyzeRequest): AnalysisResult {
   const mapAlerts: MapSegmentAlert[] = [];
 
   for (const adv of advisories) {
-    // Strict time-window & corridor check
     let timeOverlap = true;
     if (adv.timeWindow.isSpecified) {
       const advStart = timeToMinutes(adv.timeWindow.start);

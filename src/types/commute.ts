@@ -73,6 +73,7 @@ export interface ScheduleRow {
   status: 'On Time' | 'Delayed' | 'Diverted' | 'Cancelled' | 'Congested' | 'Available';
   statusNote: string;
   platformOrFrequency: string;
+  stopByStop?: { station: string; timeOffsetMins: number }[];
 }
 
 export interface MapSegmentAlert {
